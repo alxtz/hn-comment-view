@@ -1,0 +1,24 @@
+{
+  "name": "hn-treeverse",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Hacker News 留言樹狀視覺化 — 右展開心智圖 + XMind 風格鍵盤導航",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "d3-selection": "^3.0.0",
+    "d3-transition": "^3.0.1",
+    "d3-zoom": "^3.0.0"
+  },
+  "devDependencies": {
+    "@types/d3-selection": "^3.0.10",
+    "@types/d3-transition": "^3.0.9",
+    "@types/d3-zoom": "^3.0.8",
+    "typescript": "^5.4.0",
+    "vite": "^5.2.0"
+  }
+}

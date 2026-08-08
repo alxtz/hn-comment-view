@@ -1,0 +1,625 @@
+:root {
+  --bg: #ffffff;
+  --node-bg: #f6f6ef;
+  --node-border: #d8d8cc;
+  --accent: #ff6600;
+  --text: #1a1a1a;
+  --muted: #6b6b6b;
+  --link-stroke: #c8c8c8;
+  --panel-bg: #fbfbf8;
+  --selected-bg: #fff3e8;
+  --mask-bg: rgba(255, 255, 255, 0.82); /* marker 半透明遮罩 (light) */
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1a2e;
+    --node-bg: #2d2d44;
+    --node-border: #3d3d5c;
+    --accent: #ff6600;
+    --text: #e8e8f0;
+    --muted: #9a9ab0;
+    --link-stroke: #44445e;
+    --panel-bg: #20203a;
+    --selected-bg: #3a2a1e;
+    --mask-bg: rgba(26, 26, 46, 0.85);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--sans);
+  color: var(--text);
+  background: var(--bg);
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+}
+
+/* —— toolbar —— */
+#toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--node-border);
+  background: var(--panel-bg);
+  flex: 0 0 auto;
+}
+.brand {
+  font-weight: 700;
+}
+#toolbar .spacer {
+  flex: 1;
+}
+#load-form {
+  display: flex;
+  gap: 6px;
+}
+#story-input {
+  width: 240px;
+  padding: 4px 8px;
+  border: 1px solid var(--node-border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+#toolbar button {
+  padding: 4px 10px;
+  border: 1px solid var(--node-border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+#toolbar button:hover {
+  border-color: var(--accent);
+}
+#story-meta {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* —— stage —— */
+#stage {
+  position: relative;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+#canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#loader {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  padding: 8px 14px;
+  background: var(--panel-bg);
+  border: 1px solid var(--node-border);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+/* —— links —— */
+.link {
+  fill: none;
+  stroke: var(--link-stroke);
+  stroke-width: 1.5px;
+}
+
+/* —— node cards —— */
+.node {
+  overflow: visible;
+}
+.card {
+  position: relative;
+  width: 320px;
+  height: 100%; /* 填滿 foreignObject (高度由 layout.heightOf 決定，focus 卡片會變大) */
+  padding: 8px 10px;
+  border: 1px solid var(--node-border);
+  border-radius: 8px;
+  background: var(--node-bg);
+  font-size: 13px;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    box-shadow 0.12s ease,
+    border-color 0.12s ease;
+}
+.card:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+/**
+ * focus 邊框用 outline 而不是加粗 border ── outline 不算進 box model，
+ * 內容寬度在 focus / unfocus 之間保持一致 (318px)，body 內文字不會重排換行。
+ */
+.card.selected {
+  background: var(--selected-bg);
+  border-color: transparent;
+  outline: 2px solid var(--accent);
+}
+/**
+ * focus 卡片：取消 3 行 line-clamp 顯示全文；
+ * body 用「自然 block 高度 + max-height」── 不再 flex 撐滿卡片，body 高度就等於文字高度，
+ * 這樣 .translated 的 border-left 不會跑出 text content 之外。
+ * 超過 max (≈ 卡 - head) 時 body 自己捲。
+ */
+.card.selected .card-body {
+  -webkit-line-clamp: unset;
+  display: block;
+  max-height: calc(100% - 26px); /* 26px ≈ head 一行 (~22) + margin (4) */
+  overflow-y: auto;
+}
+.card.root .author {
+  color: var(--accent);
+}
+.card.deleted {
+  opacity: 0.55;
+  font-style: italic;
+}
+.card.dim {
+  opacity: 0.3;
+}
+.card.match {
+  border-color: var(--accent);
+}
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.card-head .author {
+  font-family: var(--mono);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-head .time {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.card-body {
+  color: var(--text);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* 焦點 cap 視窗外的「完整卡片」marker：底層是 dim 過的 sibling preview，朝向被藏方向那半疊漸層遮罩 */
+.marker-fo {
+  overflow: visible;
+}
+.marker {
+  position: relative;
+  width: 100%;
+  height: 96px;
+  padding: 0;
+  border: 1px solid var(--node-border);
+  border-radius: 8px;
+  background: var(--node-bg);
+  cursor: pointer;
+  overflow: hidden;
+  display: block;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+}
+.marker:hover {
+  border-color: var(--accent);
+}
+/* preview = 跟正常 card 同樣排版；用 opacity dim 整張 (但只放在 preview，避免影響 mask label 的清晰度) */
+.marker-preview {
+  position: absolute;
+  inset: 0;
+  padding: 8px 10px;
+  opacity: 0.3;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+.marker:hover .marker-preview {
+  opacity: 0.65;
+}
+.marker-preview .card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.marker-preview .card-head .author {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.marker-preview .card-head .time {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.marker-preview .card-body {
+  font-size: 13px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* 漸層遮罩 + label：佔半張高度 (36px)，從外緣 solid 漸變到內緣透明 */
+.marker-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 48px;
+  display: flex;
+  justify-content: center;
+  font-size: 11px;
+  font-style: italic;
+  color: var(--accent);
+  pointer-events: none;
+  letter-spacing: 0.02em;
+}
+.marker.above .marker-mask {
+  top: 0;
+  align-items: flex-start;
+  padding-top: 5px;
+  background: linear-gradient(to bottom, var(--mask-bg) 0%, var(--mask-bg) 30%, transparent 100%);
+}
+.marker.below .marker-mask {
+  bottom: 0;
+  align-items: flex-end;
+  padding-bottom: 5px;
+  background: linear-gradient(to top, var(--mask-bg) 0%, var(--mask-bg) 30%, transparent 100%);
+}
+
+.badge {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 1px 7px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* —— reading panel (三種模式：sidebar / topbar / bubble) —— */
+#panel {
+  position: absolute;
+  background: var(--panel-bg);
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-y: auto;
+  z-index: 5;
+}
+#panel.panel-hidden {
+  display: none;
+}
+#panel.panel-sidebar {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 360px;
+  padding: 16px;
+  border-left: 1px solid var(--node-border);
+}
+#panel.panel-topbar {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 160px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--node-border);
+}
+#panel.panel-topbar .panel-body {
+  -webkit-line-clamp: 3;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 4px 0 8px;
+}
+/**
+ * Bubble 模式：定位到「focus 卡片的右下方」(focus 永遠在 viewport 中心)，
+ * focus 右緣 = 50% + CARD_W/2 (160)，focus 下緣 = 50% + CARD_H/2 (48)。
+ * 取 left = 50% + 180px (= focus 右緣 + 20)、top = 50% + 60px (= focus 下緣 + 12)。
+ * 用 min() clamp 到 viewport 範圍，窄視窗時自動貼右下角。預設 70% opacity，hover 拉到 95%。
+ */
+#panel.panel-bubble {
+  top: min(calc(50% + 60px), calc(100% - 296px));
+  left: min(calc(50% + 180px), calc(100% - 336px));
+  bottom: auto;
+  right: auto;
+  width: 320px;
+  max-height: 280px;
+  padding: 12px 14px;
+  border: 1px solid var(--node-border);
+  border-radius: 14px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
+  font-size: 14px;
+  opacity: 0.7;
+  transition: opacity 0.15s ease;
+}
+#panel.panel-bubble:hover {
+  opacity: 0.97;
+}
+#panel.panel-bubble .panel-body {
+  -webkit-line-clamp: 5;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.panel-empty {
+  color: var(--muted);
+  margin-top: 40px;
+  text-align: center;
+}
+.breadcrumb {
+  font-size: 12px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+.crumb {
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-family: var(--mono);
+  cursor: pointer;
+  padding: 0 2px;
+}
+.crumb:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.crumb.current {
+  color: var(--text);
+  font-weight: 700;
+}
+.crumb-sep {
+  opacity: 0.5;
+}
+.panel-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+.panel-author {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--accent);
+  text-decoration: none;
+}
+.panel-author:hover {
+  text-decoration: underline;
+}
+.panel-time {
+  font-size: 12px;
+  color: var(--muted);
+}
+.panel-title {
+  font-size: 18px;
+  margin: 6px 0;
+}
+.panel-storylink {
+  font-size: 13px;
+  word-break: break-all;
+  color: var(--accent);
+}
+.panel-body {
+  margin: 8px 0 16px;
+  word-wrap: break-word;
+}
+.panel-body.deleted {
+  color: var(--muted);
+  font-style: italic;
+}
+.panel-body :is(pre, code) {
+  font-family: var(--mono);
+  font-size: 13px;
+  white-space: pre-wrap;
+  background: var(--node-bg);
+  border-radius: 4px;
+}
+.panel-body pre {
+  padding: 8px;
+  overflow-x: auto;
+}
+.panel-body a {
+  color: var(--accent);
+  word-break: break-all;
+}
+.panel-hnlink {
+  display: inline-block;
+  color: var(--accent);
+  font-size: 13px;
+  text-decoration: none;
+}
+.panel-hnlink:hover {
+  text-decoration: underline;
+}
+
+/* —— search bar —— */
+#search-bar {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+}
+#search-input {
+  width: 360px;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+/* —— help / translate modal overlay —— */
+#help[hidden],
+#translate-modal[hidden] {
+  display: none;
+}
+#help,
+#translate-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+/* translate modal */
+.modal-card {
+  background: var(--panel-bg);
+  border: 1px solid var(--node-border);
+  border-radius: 12px;
+  padding: 20px 24px;
+  max-width: 540px;
+  width: 90vw;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.modal-card h3 {
+  margin: 0 0 8px;
+}
+.form-hint {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 16px;
+}
+.translate-form .form-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.translate-form .form-row-inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.translate-form .form-row > span {
+  color: var(--muted);
+}
+.translate-form .form-row code {
+  font-family: var(--mono);
+  background: var(--node-bg);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+.translate-form input[type="text"],
+.translate-form input[type="password"],
+.translate-form textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--node-border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.translate-form textarea {
+  font-family: var(--mono);
+  font-size: 12px;
+  resize: vertical;
+}
+.translate-form .form-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.translate-form .form-actions button {
+  padding: 6px 14px;
+  border: 1px solid var(--node-border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+.translate-form .form-actions button[type="submit"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* 譯文顯示時加個微小 hint：左側細邊 */
+.card-body.translated {
+  border-left: 2px solid var(--accent);
+  padding-left: 6px;
+  margin-left: -8px;
+}
+
+/* 工具列「翻譯設定」按鈕的 active 狀態 */
+#translate-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.help-card {
+  background: var(--panel-bg);
+  border: 1px solid var(--node-border);
+  border-radius: 12px;
+  padding: 20px 24px;
+  max-width: 420px;
+}
+.help-card h3 {
+  margin: 0 0 12px;
+}
+.help-card ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 14px;
+  line-height: 2;
+}
+.help-card kbd {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 1px 6px;
+  border: 1px solid var(--node-border);
+  border-radius: 4px;
+  background: var(--bg);
+}
+.help-hint {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  margin: 12px 0 0;
+}

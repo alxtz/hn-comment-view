@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HN Treeverse</title>
+  </head>
+  <body>
+    <div id="app">
+      <header id="toolbar">
+        <span class="brand">🌳 HN Treeverse</span>
+        <form id="load-form">
+          <input
+            id="story-input"
+            type="text"
+            placeholder="HN story id 或 item 連結"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="submit">載入</button>
+        </form>
+        <span id="story-meta"></span>
+        <span class="spacer"></span>
+        <button id="translate-btn" type="button" title="OpenAI 翻譯設定">🌐 翻譯設定</button>
+        <button id="panel-mode-btn" type="button" title="切換閱讀面板形態">閱讀區: 側邊</button>
+        <button id="help-btn" type="button" title="快捷鍵 (?)" onclick="document.getElementById('help').hidden=false">?</button>
+      </header>
+
+      <main id="stage">
+        <svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div id="loader" hidden></div>
+        <aside id="panel"></aside>
+      </main>
+
+      <div id="search-bar" hidden>
+        <input id="search-input" type="text" placeholder="搜尋留言 / 作者… (Enter 跳下一個, Esc 關閉)" autocomplete="off" />
+      </div>
+
+      <div id="translate-modal" hidden>
+        <form class="modal-card translate-form">
+          <h3>OpenAI 翻譯設定</h3>
+          <p class="form-hint">譯文存在瀏覽器 IndexedDB；同一 post + 同一 prompt + 同一語言只會呼叫 API 一次。</p>
+
+          <label class="form-row form-row-inline">
+            <input id="tr-enabled" type="checkbox" />
+            <span>啟用自動翻譯 (對可見節點 + marker 目標 lazy 觸發)</span>
+          </label>
+
+          <label class="form-row">
+            <span>OpenAI API key</span>
+            <input id="tr-apikey" type="password" placeholder="sk-..." autocomplete="off" spellcheck="false" />
+          </label>
+
+          <label class="form-row">
+            <span>Model</span>
+            <input id="tr-model" type="text" placeholder="gpt-4o-mini" />
+          </label>
+
+          <label class="form-row">
+            <span>目標語言</span>
+            <input id="tr-lang" type="text" placeholder="繁體中文 (台灣)" />
+          </label>
+
+          <label class="form-row">
+            <span>System prompt (<code>{LANG}</code> 會替換成上方目標語言)</span>
+            <textarea id="tr-prompt" rows="8" spellcheck="false"></textarea>
+          </label>
+
+          <div class="form-actions">
+            <button type="button" class="form-cancel" onclick="document.getElementById('translate-modal').hidden=true">取消</button>
+            <button type="submit">儲存並套用</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="help" hidden>
+        <div class="help-card">
+          <h3>鍵盤快捷鍵</h3>
+          <ul>
+            <li><kbd>←</kbd> 父節點　<kbd>→</kbd> 第一個子節點</li>
+            <li><kbd>↑</kbd>/<kbd>↓</kbd> 上/下一個兄弟</li>
+            <li><kbd>Space</kbd> 展開/收合子樹</li>
+            <li><kbd>/</kbd> 收合全部　<kbd>*</kbd> 展開全部</li>
+            <li><kbd>1</kbd>–<kbd>5</kbd> 展開到第 N 層</li>
+            <li><kbd>Tab</kbd> 漸進展開　<kbd>Shift+Tab</kbd> 漸進收合</li>
+            <li><kbd>Enter</kbd> 右面板顯示完整留言</li>
+            <li><kbd>Home</kbd> 回根節點　<kbd>f</kbd> 搜尋</li>
+            <li><kbd>z</kbd> 焦點模式 (任何一層手足最多 3 個；其餘以 +N more ↑↓ 粘條表示)</li>
+            <li><kbd>Ctrl+0</kbd> 回到預設視野 (以選取節點為中心)</li>
+            <li><kbd>?</kbd> 顯示/關閉此清單</li>
+          </ul>
+          <p class="help-hint">點背景關閉</p>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
